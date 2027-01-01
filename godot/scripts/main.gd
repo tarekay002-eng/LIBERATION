@@ -66,22 +66,55 @@ func _build_asset_district() -> void:
 		var bazaar_scene := load(bazaar_path) as PackedScene
 		if bazaar_scene:
 			var bazaar := bazaar_scene.instantiate() as Node3D
-			bazaar.name = "ImportedDamascusBazaar"
-			bazaar.position = Vector3(0, 0, -36)
-			bazaar.scale = Vector3.ONE * 1.0
-			add_child(bazaar)
+			if bazaar:
+				bazaar.name = "ImportedDamascusBazaar"
+				add_child(bazaar)
+				_fit_model_to_height(bazaar, 8.0)
+				bazaar.position += Vector3(0, 0, -24)
 	if ResourceLoader.exists(building_path):
 		var building_scene := load(building_path) as PackedScene
 		if building_scene:
-			for i in range(8):
+			for i in range(10):
 				var building := building_scene.instantiate() as Node3D
 				if building:
 					building.name = "ImportedStoneBuilding_%02d" % i
+					add_child(building)
+					_fit_model_to_height(building, 8.5)
 					var side := -1.0 if i % 2 == 0 else 1.0
 					var row := float(i / 2)
-					building.position = Vector3(side * 17.0, 0, -58.0 + row * 30.0)
-					building.scale = Vector3.ONE * 1.0
-					add_child(building)
+					building.position += Vector3(side * 9.5, 0, -48.0 + row * 23.0)
+
+
+func _fit_model_to_height(root: Node3D, target_height: float) -> void:
+	# GLB files from different libraries use different units and origins.
+	# Measure the imported meshes and normalize each model before placing it.
+	var meshes: Array[MeshInstance3D] = []
+	_collect_mesh_instances(root, meshes)
+	var has_bounds := false
+	var bounds := AABB()
+	for mesh_instance in meshes:
+		if mesh_instance.mesh == null:
+			continue
+		var relative_transform := root.global_transform.affine_inverse() * mesh_instance.global_transform
+		var mesh_bounds := mesh_instance.get_aabb().transformed(relative_transform)
+		if not has_bounds:
+			bounds = mesh_bounds
+			has_bounds = true
+		else:
+			bounds = bounds.merge(mesh_bounds)
+	if not has_bounds or bounds.size.y <= 0.001:
+		return
+	var factor := target_height / bounds.size.y
+	root.scale *= Vector3.ONE * factor
+	var center_x := bounds.position.x + bounds.size.x * 0.5
+	var center_z := bounds.position.z + bounds.size.z * 0.5
+	root.position -= Vector3(center_x, bounds.position.y, center_z) * factor
+
+func _collect_mesh_instances(node: Node, output: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		output.append(node as MeshInstance3D)
+	for child in node.get_children():
+		_collect_mesh_instances(child, output)
 
 func _setup_world() -> void:
 	var world := WorldEnvironment.new()
@@ -232,8 +265,10 @@ func _spawn_player() -> void:
 	if ResourceLoader.exists(model_path):
 		var packed := load(model_path) as PackedScene
 		if packed:
-			var model := packed.instantiate()
-			player.add_child(model)
+			var model := packed.instantiate() as Node3D
+			if model:
+				player.add_child(model)
+				_fit_model_to_height(model, 1.78)
 			var anim := _find_animation_player(model)
 			if anim:
 				var controller := player as LiberationPlayer
@@ -252,13 +287,16 @@ func _spawn_player() -> void:
 
 func _spawn_vehicle() -> void:
 	vehicle = preload("res://scenes/vehicle.tscn").instantiate() as LiberationVehicle
-	vehicle.position = Vector3(0, 0.15, -12)
+	vehicle.position = Vector3(0, 0.15, -7)
 	add_child(vehicle)
 	var car_path := "res://assets/vehicles/black_car.glb"
 	if ResourceLoader.exists(car_path):
 		var packed := load(car_path) as PackedScene
 		if packed:
-			vehicle.add_child(packed.instantiate())
+			var car_model := packed.instantiate() as Node3D
+			if car_model:
+				vehicle.add_child(car_model)
+				_fit_model_to_height(car_model, 1.55)
 	_add_drive_controls()
 
 func _add_player_controls() -> void:
