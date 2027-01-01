@@ -305,23 +305,53 @@ func _spawn_player() -> void:
 					if controller.idle_animation != "":
 						anim.play(controller.idle_animation)
 	if not has_player_model:
-		var fallback := MeshInstance3D.new()
-		fallback.name = "VisiblePlayerFallback"
-		var capsule := CapsuleMesh.new()
-		capsule.radius = 0.34
-		capsule.height = 1.8
-		fallback.mesh = capsule
-		fallback.position.y = 0.9
-		var fallback_mat := StandardMaterial3D.new()
-		fallback_mat.albedo_color = Color(0.12, 0.32, 0.62)
-		fallback.material_override = fallback_mat
-		player.add_child(fallback)
-	# Explicitly aim the camera at the player and the street ahead for the web build.
+		_add_humanoid_fallback(player)
+	# Keep the character in the lower half of the view and show the street ahead.
 	player.camera_pivot.rotation = Vector3.ZERO
-	player.camera.position = Vector3(0, 2.4, 7.5)
-	player.camera.look_at(player.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+	player.camera.position = Vector3(0, 2.8, 7.8)
+	player.camera.look_at(player.global_position + Vector3(0, 1.25, -3.8), Vector3.UP)
 	player.camera.current = true
 	_add_player_controls()
+
+func _add_humanoid_fallback(parent: Node3D) -> void:
+	# Readable low-poly human silhouette when the animated GLB cannot be imported.
+	var shirt := _make_material(Color(0.10, 0.22, 0.38))
+	var pants := _make_material(Color(0.10, 0.12, 0.16))
+	var skin := _make_material(Color(0.66, 0.48, 0.34))
+	_add_capsule_part(parent, "FallbackTorso", Vector3(0, 1.12, 0), 0.27, 0.82, shirt)
+	_add_sphere_part(parent, "FallbackHead", Vector3(0, 1.72, 0), 0.19, skin)
+	_add_capsule_part(parent, "FallbackLeftLeg", Vector3(-0.13, 0.48, 0), 0.105, 0.72, pants)
+	_add_capsule_part(parent, "FallbackRightLeg", Vector3(0.13, 0.48, 0), 0.105, 0.72, pants)
+	_add_capsule_part(parent, "FallbackLeftArm", Vector3(-0.34, 1.12, 0), 0.085, 0.66, shirt)
+	_add_capsule_part(parent, "FallbackRightArm", Vector3(0.34, 1.12, 0), 0.085, 0.66, shirt)
+
+func _make_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.88
+	return material
+
+func _add_capsule_part(parent: Node3D, part_name: String, part_position: Vector3, radius: float, height: float, material: Material) -> void:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	part.mesh = mesh
+	part.position = part_position
+	part.material_override = material
+	parent.add_child(part)
+
+func _add_sphere_part(parent: Node3D, part_name: String, part_position: Vector3, radius: float, material: Material) -> void:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	part.mesh = mesh
+	part.position = part_position
+	part.material_override = material
+	parent.add_child(part)
 
 func _spawn_vehicle() -> void:
 	vehicle = preload("res://scenes/vehicle.tscn").instantiate() as LiberationVehicle
