@@ -22,11 +22,20 @@ jobs:
         run: |
           mkdir -p ~/.local/share/godot/export_templates/
           mv /root/.local/share/godot/export_templates/4.5.stable ~/.local/share/godot/export_templates/4.5.stable
-      - name: Download free CC0 Middle Eastern building model
+      - name: Install download utility
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends curl
+          rm -rf /var/lib/apt/lists/*
+      - name: Download free CC0 Middle Eastern architecture assets
         run: |
           mkdir -p godot/assets/city
           curl -L --fail --retry 3 "https://mint.gg/free-3d-models/download/middle-eastern-town-building.glb" -o godot/assets/city/middle_eastern_town_building.glb
+          curl -L --fail --retry 3 "https://mint.gg/free-3d-models/download/middle-eastern-bazaar-street.glb" -o godot/assets/city/middle_eastern_bazaar_street.glb
+          curl -L --fail --retry 3 "https://mint.gg/free-3d-models/download/arabian-old-town-street.glb" -o godot/assets/city/arabian_old_town_street.glb
           test -s godot/assets/city/middle_eastern_town_building.glb
+          test -s godot/assets/city/middle_eastern_bazaar_street.glb
+          test -s godot/assets/city/arabian_old_town_street.glb
       - name: Export Web
         run: |
           mkdir -p build/web
