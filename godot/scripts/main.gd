@@ -15,14 +15,73 @@ var city_models: Array[PackedScene] = []
 
 func _ready() -> void:
 	_setup_world()
-	_build_damascus_district()
+	_build_asset_district()
 	_setup_hud()
-	_load_city_models()
 	_spawn_player()
 	_spawn_vehicle()
 	_spawn_mission()
 	status_label.text = "حي الميدان | دمشق — الفصل الأول"
 	mission_label.text = "المهمة: وصل إلى نقطة اللقاء عند نهاية السوق"
+
+func _build_asset_district() -> void:
+	# Keep only simple collision/road surfaces; all visible architecture comes from imported GLB assets.
+	var ground := MeshInstance3D.new()
+	ground.name = "DistrictGround"
+	var ground_mesh := PlaneMesh.new()
+	ground_mesh.size = Vector2(180, 180)
+	ground.mesh = ground_mesh
+	var ground_mat := StandardMaterial3D.new()
+	ground_mat.albedo_color = Color(0.36, 0.33, 0.29)
+	ground_mat.roughness = 1.0
+	ground.material_override = ground_mat
+	ground.position.y = -0.04
+	add_child(ground)
+
+	var road := MeshInstance3D.new()
+	road.name = "MainRoad"
+	var road_mesh := PlaneMesh.new()
+	road_mesh.size = Vector2(13, 150)
+	road.mesh = road_mesh
+	var road_mat := StandardMaterial3D.new()
+	road_mat.albedo_color = Color(0.075, 0.082, 0.09)
+	road_mat.roughness = 0.98
+	road.material_override = road_mat
+	road.position.y = 0.01
+	add_child(road)
+
+	var ground_body := StaticBody3D.new()
+	ground_body.name = "GroundCollision"
+	var ground_shape := CollisionShape3D.new()
+	var ground_box := BoxShape3D.new()
+	ground_box.size = Vector3(180, 0.5, 180)
+	ground_shape.shape = ground_box
+	ground_shape.position.y = -0.3
+	ground_body.add_child(ground_shape)
+	add_child(ground_body)
+
+	# Import the actual detailed environment models downloaded by the build workflow.
+	var bazaar_path := "res://assets/city/middle_eastern_bazaar_street.glb"
+	var building_path := "res://assets/city/middle_eastern_town_building.glb"
+	if ResourceLoader.exists(bazaar_path):
+		var bazaar_scene := load(bazaar_path) as PackedScene
+		if bazaar_scene:
+			var bazaar := bazaar_scene.instantiate() as Node3D
+			bazaar.name = "ImportedDamascusBazaar"
+			bazaar.position = Vector3(0, 0, -36)
+			bazaar.scale = Vector3.ONE * 1.0
+			add_child(bazaar)
+	if ResourceLoader.exists(building_path):
+		var building_scene := load(building_path) as PackedScene
+		if building_scene:
+			for i in range(8):
+				var building := building_scene.instantiate() as Node3D
+				if building:
+					building.name = "ImportedStoneBuilding_%02d" % i
+					var side := -1.0 if i % 2 == 0 else 1.0
+					var row := float(i / 2)
+					building.position = Vector3(side * 17.0, 0, -58.0 + row * 30.0)
+					building.scale = Vector3.ONE * 1.0
+					add_child(building)
 
 func _setup_world() -> void:
 	var world := WorldEnvironment.new()
