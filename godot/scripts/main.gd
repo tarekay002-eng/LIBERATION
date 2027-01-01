@@ -174,6 +174,7 @@ func _build_damascus_district() -> void:
 		_add_box("Sidewalk", Vector3(side * 9.0, 0.12, 0), Vector3(4.0, 0.18, 150), Color(0.62, 0.57, 0.48), false)
 		for z in range(-64, 70, 22):
 			_add_lamp(side * 10.5, z)
+			_add_block_facade(side, float(z))
 	_add_box("MarketSquare", Vector3(0, 0.02, -68), Vector3(42, 0.12, 18), Color(0.57, 0.49, 0.38), false)
 	for x in [-16.0, 16.0]:
 		_add_tree(x, -68)
@@ -280,6 +281,7 @@ func _spawn_player() -> void:
 	player.position = Vector3(0, 0.2, 8)
 	add_child(player)
 	var model_path := "res://assets/characters/arab_man_animated.glb"
+	var has_player_model := false
 	if ResourceLoader.exists(model_path):
 		var packed := load(model_path) as PackedScene
 		if packed:
@@ -287,20 +289,38 @@ func _spawn_player() -> void:
 			if model:
 				player.add_child(model)
 				_fit_model_to_height(model, 1.78)
-			var anim := _find_animation_player(model)
-			if anim:
-				var controller := player as LiberationPlayer
-				for animation_name in anim.get_animation_list():
-					var lower := animation_name.to_lower()
-					if "idle" in lower:
-						controller.idle_animation = animation_name
-					elif "walk" in lower:
-						controller.walk_animation = animation_name
-					elif "run" in lower:
-						controller.run_animation = animation_name
-				controller.animation_player = anim
-				if controller.idle_animation != "":
-					anim.play(controller.idle_animation)
+				has_player_model = true
+				var anim := _find_animation_player(model)
+				if anim:
+					var controller := player as LiberationPlayer
+					for animation_name in anim.get_animation_list():
+						var lower := animation_name.to_lower()
+						if "idle" in lower:
+							controller.idle_animation = animation_name
+						elif "walk" in lower:
+							controller.walk_animation = animation_name
+						elif "run" in lower:
+							controller.run_animation = animation_name
+					controller.animation_player = anim
+					if controller.idle_animation != "":
+						anim.play(controller.idle_animation)
+	if not has_player_model:
+		var fallback := MeshInstance3D.new()
+		fallback.name = "VisiblePlayerFallback"
+		var capsule := CapsuleMesh.new()
+		capsule.radius = 0.34
+		capsule.height = 1.8
+		fallback.mesh = capsule
+		fallback.position.y = 0.9
+		var fallback_mat := StandardMaterial3D.new()
+		fallback_mat.albedo_color = Color(0.12, 0.32, 0.62)
+		fallback.material_override = fallback_mat
+		player.add_child(fallback)
+	# Explicitly aim the camera at the player and the street ahead for the web build.
+	player.camera_pivot.rotation = Vector3.ZERO
+	player.camera.position = Vector3(0, 2.4, 7.5)
+	player.camera.look_at(player.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+	player.camera.current = true
 	_add_player_controls()
 
 func _spawn_vehicle() -> void:
@@ -308,6 +328,7 @@ func _spawn_vehicle() -> void:
 	vehicle.position = Vector3(2.4, 0.15, 5.0)
 	add_child(vehicle)
 	var car_path := "res://assets/vehicles/black_car.glb"
+	var has_car_model := false
 	if ResourceLoader.exists(car_path):
 		var packed := load(car_path) as PackedScene
 		if packed:
@@ -315,6 +336,32 @@ func _spawn_vehicle() -> void:
 			if car_model:
 				vehicle.add_child(car_model)
 				_fit_model_to_height(car_model, 1.55)
+				has_car_model = true
+	if not has_car_model:
+		var car_body := MeshInstance3D.new()
+		car_body.name = "VisibleCarFallback"
+		var car_mesh := BoxMesh.new()
+		car_mesh.size = Vector3(1.9, 0.75, 4.0)
+		car_body.mesh = car_mesh
+		car_body.position.y = 0.85
+		var car_mat := StandardMaterial3D.new()
+		car_mat.albedo_color = Color(0.08, 0.12, 0.18)
+		car_body.material_override = car_mat
+		vehicle.add_child(car_body)
+		for wheel_x in [-1.0, 1.0]:
+			for wheel_z in [-1.25, 1.25]:
+				var wheel := MeshInstance3D.new()
+				var wheel_mesh := CylinderMesh.new()
+				wheel_mesh.top_radius = 0.38
+				wheel_mesh.bottom_radius = 0.38
+				wheel_mesh.height = 0.22
+				wheel.mesh = wheel_mesh
+				wheel.position = Vector3(wheel_x, 0.42, wheel_z)
+				wheel.rotation_degrees.z = 90
+				var wheel_mat := StandardMaterial3D.new()
+				wheel_mat.albedo_color = Color(0.025, 0.025, 0.03)
+				wheel.material_override = wheel_mat
+				vehicle.add_child(wheel)
 	_add_drive_controls()
 
 func _add_player_controls() -> void:
