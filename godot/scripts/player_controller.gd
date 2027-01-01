@@ -10,6 +10,7 @@ class_name LiberationPlayer
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var touch_move := Vector2.ZERO
+var button_move := Vector2.ZERO
 var touch_look := Vector2.ZERO
 var _move_finger := -1
 var _look_finger := -1
@@ -80,7 +81,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = jump_velocity
 			_jump_requested = false
 	var keyboard := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var input_vector := (keyboard + touch_move).limit_length(1.0)
+	var input_vector := (keyboard + touch_move + button_move).limit_length(1.0)
 	var basis := global_transform.basis
 	var direction := (basis.x * input_vector.x + basis.z * input_vector.y).normalized()
 	var speed := sprint_speed if _sprinting or Input.is_key_pressed(KEY_SHIFT) else walk_speed
@@ -104,3 +105,9 @@ func request_jump() -> void:
 
 func set_sprinting(value: bool) -> void:
 	_sprinting = value
+
+func set_touch_direction(direction: Vector2, pressed: bool) -> void:
+	if pressed:
+		button_move = direction
+	elif button_move == direction:
+		button_move = Vector2.ZERO
