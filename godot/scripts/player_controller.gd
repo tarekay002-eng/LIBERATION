@@ -22,6 +22,7 @@ var run_animation := ""
 var _camera_pitch := deg_to_rad(-12.0)
 var _camera_yaw := 0.0
 var _sprinting := false
+var _jump_requested := false
 var camera_pivot: Node3D
 var camera: Camera3D
 
@@ -75,8 +76,9 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	else:
-		if Input.is_action_just_pressed("ui_accept"):
+		if Input.is_action_just_pressed("ui_accept") or _jump_requested:
 			velocity.y = jump_velocity
+			_jump_requested = false
 	var keyboard := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var input_vector := (keyboard + touch_move).limit_length(1.0)
 	var basis := global_transform.basis
@@ -96,6 +98,9 @@ func _physics_process(delta: float) -> void:
 		var target_yaw := atan2(-direction.x, -direction.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, min(1.0, delta * 9.0))
 		_camera_yaw = rotation.y
+
+func request_jump() -> void:
+	_jump_requested = true
 
 func set_sprinting(value: bool) -> void:
 	_sprinting = value
