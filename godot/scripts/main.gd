@@ -8,6 +8,8 @@ const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 var status_label: Label
 var loaded_assets := 0
 var player: CharacterBody3D
+var vehicle: LiberationVehicle
+var driving := false
 
 func _ready() -> void:
 	_setup_world()
@@ -16,6 +18,7 @@ func _ready() -> void:
 	_load_asset_folder(vehicle_asset_dir, Vector3(0, 0, -9), 4.0)
 	_load_asset_folder(character_asset_dir, Vector3(-8, 0, 0), 2.5)
 	_spawn_player()
+	_spawn_vehicle()
 	if loaded_assets == 0:
 		status_label.text = "دمشق الحرة — لم يتم تحميل أصول البيئة."
 	else:
@@ -109,6 +112,18 @@ func _spawn_player() -> void:
 					anim.play(player_script.walk_animation)
 	_add_sprint_button()
 
+func _spawn_vehicle() -> void:
+	vehicle = preload("res://scenes/vehicle.tscn").instantiate() as LiberationVehicle
+	vehicle.position = Vector3(0, 0.1, -9)
+	add_child(vehicle)
+	var car_path := "res://assets/vehicles/black_car.glb"
+	if ResourceLoader.exists(car_path):
+		var packed := load(car_path) as PackedScene
+		if packed:
+			var car_model := packed.instantiate()
+			vehicle.add_child(car_model)
+	_add_drive_controls()
+
 func _find_animation_player(root: Node) -> AnimationPlayer:
 	if root is AnimationPlayer:
 		return root
@@ -137,6 +152,66 @@ func _add_sprint_button() -> void:
 	sprint.button_down.connect(player.set_sprinting.bind(true))
 	sprint.button_up.connect(player.set_sprinting.bind(false))
 	layer.add_child(sprint)
+	var drive := Button.new()
+	drive.text = "قيادة السيارة"
+	drive.custom_minimum_size = Vector2(150, 64)
+	drive.anchor_left = 1.0
+	drive.anchor_top = 1.0
+	drive.anchor_right = 1.0
+	drive.anchor_bottom = 1.0
+	drive.offset_left = -178
+	drive.offset_top = -196
+	drive.offset_right = -24
+	drive.offset_bottom = -132
+	drive.add_theme_font_size_override("font_size", 18)
+	drive.pressed.connect(_toggle_driving)
+	layer.add_child(drive)
+
+func _add_drive_controls() -> void:
+	var layer := get_node_or_null("TouchControls") as CanvasLayer
+	if layer == null:
+		return
+	var accel := _make_hold_button(layer, "بنزين", Vector2(-178, -280), Vector2(-24, -216))
+	accel.button_down.connect(vehicle.set_throttle.bind(1.0))
+	accel.button_up.connect(vehicle.set_throttle.bind(0.0))
+	var brake := _make_hold_button(layer, "فرامل", Vector2(-178, -360), Vector2(-24, -296))
+	brake.button_down.connect(vehicle.set_throttle.bind(-1.0))
+	brake.button_up.connect(vehicle.set_throttle.bind(0.0))
+	var left := _make_hold_button(layer, "يسار", Vector2(-352, -280), Vector2(-198, -216))
+	left.button_down.connect(vehicle.set_steering.bind(-1.0))
+	left.button_up.connect(vehicle.set_steering.bind(0.0))
+	var right := _make_hold_button(layer, "يمين", Vector2(-352, -360), Vector2(-198, -296))
+	right.button_down.connect(vehicle.set_steering.bind(1.0))
+	right.button_up.connect(vehicle.set_steering.bind(0.0))
+
+func _make_hold_button(layer: CanvasLayer, caption: String, top_left: Vector2, bottom_right: Vector2) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.anchor_left = 1.0
+	button.anchor_top = 1.0
+	button.anchor_right = 1.0
+	button.anchor_bottom = 1.0
+	button.offset_left = top_left.x
+	button.offset_top = top_left.y
+	button.offset_right = bottom_right.x
+	button.offset_bottom = bottom_right.y
+	button.add_theme_font_size_override("font_size", 18)
+	layer.add_child(button)
+	return button
+
+func _toggle_driving() -> void:
+	if player == null or vehicle == null:
+		return
+	driving = not driving
+	player.visible = not driving
+	player.set_physics_process(not driving)
+	if driving:
+		player.camera.current = false
+		vehicle.set_camera_active(true)
+	else:
+		vehicle.set_camera_active(false)
+		player.global_position = vehicle.global_position + Vector3(2, 0, 0)
+		player.camera.current = true
 
 func _load_asset_folder(path: String, origin: Vector3, spacing: float) -> void:
 	var dir := DirAccess.open(path)
