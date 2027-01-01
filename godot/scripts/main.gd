@@ -1,22 +1,25 @@
 extends Node3D
 
+const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 @export var city_asset_dir := "res://assets/city"
 @export var vehicle_asset_dir := "res://assets/vehicles"
 @export var character_asset_dir := "res://assets/characters"
 
 var status_label: Label
 var loaded_assets := 0
+var player: CharacterBody3D
 
 func _ready() -> void:
 	_setup_world()
 	_setup_hud()
-	_load_asset_folder(city_asset_dir, Vector3.ZERO)
-	_load_asset_folder(vehicle_asset_dir, Vector3(4, 0, 0))
-	_load_asset_folder(character_asset_dir, Vector3(-4, 0, 0))
+	_load_asset_folder(city_asset_dir, Vector3.ZERO, 4.0)
+	_load_asset_folder(vehicle_asset_dir, Vector3(0, 0, -9), 4.0)
+	_load_asset_folder(character_asset_dir, Vector3(-8, 0, 0), 2.5)
+	_spawn_player()
 	if loaded_assets == 0:
-		status_label.text = "لم يتم العثور على ملفات النماذج ثلاثية الأبعاد."
+		status_label.text = "دمشق الحرة — لم يتم تحميل أصول البيئة."
 	else:
-		status_label.text = "تم تحميل %d نموذج ثلاثي الأبعاد — مشهد معاينة أولي." % loaded_assets
+		status_label.text = "دمشق الحرة | %d أصل ثلاثي الأبعاد | تحرّك باللمس" % loaded_assets
 
 func _setup_world() -> void:
 	var world := WorldEnvironment.new()
@@ -26,67 +29,76 @@ func _setup_world() -> void:
 	env.sky.sky_material = ProceduralSkyMaterial.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_energy = 0.8
 	world.environment = env
 	add_child(world)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_energy = 1.2
+	sun.light_energy = 1.1
 	sun.shadow_enabled = true
 	add_child(sun)
 
 	var ground := MeshInstance3D.new()
-	ground.name = "PreviewGround"
+	ground.name = "StreetGround"
 	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(32, 32)
+	ground_mesh.size = Vector2(90, 90)
 	ground.mesh = ground_mesh
 	var ground_material := StandardMaterial3D.new()
-	ground_material.albedo_color = Color(0.32, 0.29, 0.24)
+	ground_material.albedo_color = Color(0.25, 0.24, 0.22)
 	ground_material.roughness = 1.0
 	ground.material_override = ground_material
-	ground.position.y = -0.04
+	ground.position.y = -0.05
 	add_child(ground)
-
-	var camera := Camera3D.new()
-	camera.name = "PreviewCamera"
-	camera.position = Vector3(5.5, 4.0, 7.0)
-	camera.look_at(Vector3(0, 0.8, 0), Vector3.UP)
-	camera.current = true
-	add_child(camera)
 
 func _setup_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	panel.offset_bottom = 78
+	panel.offset_bottom = 68
 	layer.add_child(panel)
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_bottom", 10)
 	panel.add_child(margin)
 	status_label = Label.new()
-	status_label.text = "جاري تحميل نماذج دمشق..."
+	status_label.text = "جاري تحميل دمشق الحرة..."
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.add_theme_font_size_override("font_size", 20)
+	status_label.add_theme_font_size_override("font_size", 18)
 	margin.add_child(status_label)
 
-func _load_asset_folder(path: String, offset: Vector3) -> void:
+func _spawn_player() -> void:
+	player = PLAYER_SCENE.instantiate() as CharacterBody3D
+	player.name = "Player"
+	player.position = Vector3(0, 0.1, 5)
+	add_child(player)
+	var model_path := "res://assets/characters/arab_man_in_thobe.glb"
+	if ResourceLoader.exists(model_path):
+		var packed := load(model_path) as PackedScene
+		if packed:
+			var model := packed.instantiate()
+			model.position.y = 0.0
+			player.add_child(model)
+
+func _load_asset_folder(path: String, origin: Vector3, spacing: float) -> void:
 	var dir := DirAccess.open(path)
 	if dir == null:
 		return
 	dir.list_dir_begin()
 	var file := dir.get_next()
+	var local_index := 0
 	while file != "":
 		if file.get_extension().to_lower() in ["glb", "gltf"]:
 			var packed := load(path.path_join(file)) as PackedScene
 			if packed:
 				var instance := packed.instantiate()
 				if instance is Node3D:
-					instance.position += offset
+					instance.position = origin + Vector3(float(local_index % 3) * spacing, 0, float(local_index / 3) * spacing)
 					add_child(instance)
 					loaded_assets += 1
+					local_index += 1
 		file = dir.get_next()
 	dir.list_dir_end()
