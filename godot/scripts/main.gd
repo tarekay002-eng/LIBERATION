@@ -98,7 +98,7 @@ func _fit_model_to_height(root: Node3D, target_height: float) -> void:
 		if mesh_instance.mesh == null:
 			continue
 		var relative_transform := root.global_transform.affine_inverse() * mesh_instance.global_transform
-		var mesh_bounds := mesh_instance.get_aabb().transformed(relative_transform)
+		var mesh_bounds := relative_transform * mesh_instance.get_aabb()
 		if not has_bounds:
 			bounds = mesh_bounds
 			has_bounds = true
@@ -122,7 +122,7 @@ func _add_model_collision(root: Node3D) -> void:
 		if mesh_instance.mesh == null:
 			continue
 		var relative_transform := root.global_transform.affine_inverse() * mesh_instance.global_transform
-		var mesh_bounds := mesh_instance.get_aabb().transformed(relative_transform)
+		var mesh_bounds := relative_transform * mesh_instance.get_aabb()
 		if not has_bounds:
 			bounds = mesh_bounds
 			has_bounds = true
