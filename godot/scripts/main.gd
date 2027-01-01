@@ -15,8 +15,6 @@ func _ready() -> void:
 	_setup_world()
 	_setup_hud()
 	_load_asset_folder(city_asset_dir, Vector3.ZERO, 4.0)
-	_load_asset_folder(vehicle_asset_dir, Vector3(0, 0, -9), 4.0)
-	_load_asset_folder(character_asset_dir, Vector3(-8, 0, 0), 2.5)
 	_spawn_player()
 	_spawn_vehicle()
 	if loaded_assets == 0:
