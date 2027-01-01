@@ -14,6 +14,11 @@ var touch_look := Vector2.ZERO
 var _move_finger := -1
 var _look_finger := -1
 var _look_delta := Vector2.ZERO
+var _move_touch_origin := Vector2.ZERO
+var animation_player: AnimationPlayer
+var idle_animation := ""
+var walk_animation := ""
+var run_animation := ""
 var _camera_pitch := deg_to_rad(-12.0)
 var _camera_yaw := 0.0
 var _sprinting := false
@@ -45,6 +50,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			if event.position.x < get_viewport().get_visible_rect().size.x * 0.48 and _move_finger == -1:
 				_move_finger = event.index
+				_move_touch_origin = event.position
 			else:
 				_look_finger = event.index
 		else:
@@ -55,8 +61,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_look_finger = -1
 	elif event is InputEventScreenDrag:
 		if event.index == _move_finger:
-			var center := Vector2(get_viewport().get_visible_rect().size.x * 0.22, get_viewport().get_visible_rect().size.y * 0.78)
-			touch_move = ((event.position - center) / 90.0).limit_length(1.0)
+			touch_move = ((event.position - _move_touch_origin) / 95.0).limit_length(1.0)
 		elif event.index == _look_finger:
 			_rotate_camera(event.relative * touch_sensitivity)
 
@@ -81,6 +86,12 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, target.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, target.z, acceleration * delta)
 	move_and_slide()
+	if animation_player:
+		var desired_animation := idle_animation
+		if direction.length() > 0.12:
+			desired_animation = run_animation if speed == sprint_speed else walk_animation
+		if desired_animation != "" and animation_player.current_animation != desired_animation:
+			animation_player.play(desired_animation)
 	if direction.length() > 0.12:
 		var target_yaw := atan2(-direction.x, -direction.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, min(1.0, delta * 9.0))
