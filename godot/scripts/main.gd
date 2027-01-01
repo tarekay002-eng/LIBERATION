@@ -50,6 +50,15 @@ func _setup_world() -> void:
 	ground.material_override = ground_material
 	ground.position.y = -0.05
 	add_child(ground)
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "GroundCollision"
+	var floor_shape := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(90, 0.2, 90)
+	floor_shape.shape = floor_box
+	floor_shape.position.y = -0.1
+	floor_body.add_child(floor_shape)
+	add_child(floor_body)
 
 func _setup_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -75,14 +84,34 @@ func _spawn_player() -> void:
 	player.name = "Player"
 	player.position = Vector3(0, 0.1, 5)
 	add_child(player)
-	var model_path := "res://assets/characters/arab_man_in_thobe.glb"
+	var model_path := "res://assets/characters/arab_man_animated.glb"
 	if ResourceLoader.exists(model_path):
 		var packed := load(model_path) as PackedScene
 		if packed:
 			var model := packed.instantiate()
 			model.position.y = 0.0
 			player.add_child(model)
+			var animation_player := _find_animation_player(model)
+			if animation_player:
+				var chosen := ""
+				for animation_name in animation_player.get_animation_list():
+					var lower_name := animation_name.to_lower()
+					if "idle" in lower_name or "walk" in lower_name:
+						chosen = animation_name
+						if "idle" in lower_name:
+							break
+				if chosen != "":
+					animation_player.play(chosen)
 	_add_sprint_button()
+
+func _find_animation_player(root: Node) -> AnimationPlayer:
+	if root is AnimationPlayer:
+		return root
+	for child in root.get_children():
+		var found := _find_animation_player(child)
+		if found:
+			return found
+	return null
 
 func _add_sprint_button() -> void:
 	var layer := CanvasLayer.new()
