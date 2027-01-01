@@ -80,6 +80,7 @@ func _build_asset_district() -> void:
 					building.name = "ImportedStoneBuilding_%02d" % i
 					add_child(building)
 					_fit_model_to_height(building, 8.5)
+					_add_model_collision(building)
 					var side := -1.0 if i % 2 == 0 else 1.0
 					var row := float(i / 2)
 					building.position += Vector3(side * 9.5, 0, -48.0 + row * 23.0)
@@ -109,6 +110,34 @@ func _fit_model_to_height(root: Node3D, target_height: float) -> void:
 	var center_x := bounds.position.x + bounds.size.x * 0.5
 	var center_z := bounds.position.z + bounds.size.z * 0.5
 	root.position -= Vector3(center_x, bounds.position.y, center_z) * factor
+
+func _add_model_collision(root: Node3D) -> void:
+	# Imported buildings need physical boundaries, not just visible meshes.
+	var meshes: Array[MeshInstance3D] = []
+	_collect_mesh_instances(root, meshes)
+	var has_bounds := false
+	var bounds := AABB()
+	for mesh_instance in meshes:
+		if mesh_instance.mesh == null:
+			continue
+		var relative_transform := root.global_transform.affine_inverse() * mesh_instance.global_transform
+		var mesh_bounds := mesh_instance.get_aabb().transformed(relative_transform)
+		if not has_bounds:
+			bounds = mesh_bounds
+			has_bounds = true
+		else:
+			bounds = bounds.merge(mesh_bounds)
+	if not has_bounds or bounds.size.length() <= 0.01:
+		return
+	var body := StaticBody3D.new()
+	body.name = "ImportedBuildingCollision"
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = bounds.size
+	shape.shape = box
+	shape.position = bounds.position + bounds.size * 0.5
+	body.add_child(shape)
+	root.add_child(body)
 
 func _collect_mesh_instances(node: Node, output: Array[MeshInstance3D]) -> void:
 	if node is MeshInstance3D:
@@ -342,16 +371,21 @@ func _make_button(layer: CanvasLayer, caption: String, top_left: Vector2, bottom
 func _toggle_driving() -> void:
 	if player == null or vehicle == null:
 		return
+	if not driving and player.global_position.distance_to(vehicle.global_position) > 4.5:
+		status_label.text = "اقترب من السيارة لتتمكن من قيادتها"
+		return
 	driving = not driving
 	player.visible = not driving
 	player.set_physics_process(not driving)
 	if driving:
+		status_label.text = "أنت تقود السيارة — استخدم البنزين والفرامل والمقود"
 		player.camera.current = false
 		vehicle.set_camera_active(true)
 	else:
 		vehicle.set_camera_active(false)
 		player.global_position = vehicle.global_position + Vector3(2, 0, 0)
 		player.camera.current = true
+		status_label.text = "حي الميدان | دمشق — الفصل الأول"
 
 func _spawn_mission() -> void:
 	mission_marker = Area3D.new()
