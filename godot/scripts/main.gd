@@ -91,17 +91,22 @@ func _spawn_player() -> void:
 			var model := packed.instantiate()
 			model.position.y = 0.0
 			player.add_child(model)
-			var animation_player := _find_animation_player(model)
-			if animation_player:
-				var chosen := ""
-				for animation_name in animation_player.get_animation_list():
+			var player_script := player as LiberationPlayer
+			var anim := _find_animation_player(model)
+			if anim and player_script:
+				player_script.animation_player = anim
+				for animation_name in anim.get_animation_list():
 					var lower_name := animation_name.to_lower()
-					if "idle" in lower_name or "walk" in lower_name:
-						chosen = animation_name
-						if "idle" in lower_name:
-							break
-				if chosen != "":
-					animation_player.play(chosen)
+					if "idle" in lower_name:
+						player_script.idle_animation = animation_name
+					elif "walk" in lower_name:
+						player_script.walk_animation = animation_name
+					elif "run" in lower_name:
+						player_script.run_animation = animation_name
+				if player_script.idle_animation != "":
+					anim.play(player_script.idle_animation)
+				elif player_script.walk_animation != "":
+					anim.play(player_script.walk_animation)
 	_add_sprint_button()
 
 func _find_animation_player(root: Node) -> AnimationPlayer:
