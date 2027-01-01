@@ -16,6 +16,7 @@ var city_models: Array[PackedScene] = []
 func _ready() -> void:
 	_setup_world()
 	_build_asset_district()
+	_build_damascus_district()
 	_setup_hud()
 	_spawn_player()
 	_spawn_vehicle()
@@ -166,27 +167,15 @@ func _setup_world() -> void:
 	_add_box("DistrictBase", Vector3(0, -0.35, 0), Vector3(150, 0.6, 150), Color(0.48, 0.43, 0.35), true)
 
 func _build_damascus_district() -> void:
-	# Main asphalt avenue and cross streets.
-	_add_box("MainAvenue", Vector3(0, 0.015, 0), Vector3(ROAD_WIDTH, 0.08, ROAD_LENGTH), Color(0.105, 0.115, 0.12), false)
+	# Street dressing and navigation markings; detailed architecture is supplied by the imported GLB assets.
 	for z in range(-68, 75, 14):
 		_add_box("LaneDash", Vector3(0, 0.07, z), Vector3(0.16, 0.025, 5.0), Color(0.88, 0.78, 0.52), false)
-	for x in [-42.0, 42.0]:
-		_add_box("CrossStreet", Vector3(x, 0.02, 0), Vector3(10, 0.09, ROAD_LENGTH), Color(0.12, 0.125, 0.13), false)
-	for z in [-48.0, 0.0, 48.0]:
-		_add_box("CrossRoad", Vector3(0, 0.025, z), Vector3(100, 0.09, 8), Color(0.12, 0.125, 0.13), false)
-
-	# Sidewalks and dense urban blocks around the avenue.
 	for side in [-1.0, 1.0]:
-		_add_box("Sidewalk", Vector3(side * 9.0, 0.18, 0), Vector3(4.0, 0.35, 150), Color(0.62, 0.57, 0.48), true)
+		_add_box("Sidewalk", Vector3(side * 9.0, 0.12, 0), Vector3(4.0, 0.18, 150), Color(0.62, 0.57, 0.48), false)
 		for z in range(-64, 70, 22):
 			_add_lamp(side * 10.5, z)
-		for block_z in [-56.0, -28.0, 0.0, 28.0, 56.0]:
-			_add_block_facade(side, block_z)
-
-	# Small plaza at the market end.
 	_add_box("MarketSquare", Vector3(0, 0.02, -68), Vector3(42, 0.12, 18), Color(0.57, 0.49, 0.38), false)
 	for x in [-16.0, 16.0]:
-		_add_box("SquarePlanter", Vector3(x, 0.55, -68), Vector3(2.4, 1.1, 2.4), Color(0.32, 0.25, 0.18), true)
 		_add_tree(x, -68)
 
 func _add_block_facade(side: float, z: float) -> void:
@@ -316,7 +305,7 @@ func _spawn_player() -> void:
 
 func _spawn_vehicle() -> void:
 	vehicle = preload("res://scenes/vehicle.tscn").instantiate() as LiberationVehicle
-	vehicle.position = Vector3(0, 0.15, -7)
+	vehicle.position = Vector3(2.4, 0.15, 5.0)
 	add_child(vehicle)
 	var car_path := "res://assets/vehicles/black_car.glb"
 	if ResourceLoader.exists(car_path):
