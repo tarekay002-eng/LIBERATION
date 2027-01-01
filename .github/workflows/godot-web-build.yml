@@ -29,13 +29,15 @@ jobs:
           rm -rf /var/lib/apt/lists/*
       - name: Download free CC0 Middle Eastern architecture assets
         run: |
-          mkdir -p godot/assets/city godot/assets/characters
+          mkdir -p godot/assets/city godot/assets/characters godot/assets/vehicles
           curl -L --fail --retry 3 "https://mint.gg/free-3d-models/download/middle-eastern-town-building.glb" -o godot/assets/city/middle_eastern_town_building.glb
           curl -L --fail --retry 3 "https://mint.gg/free-3d-models/download/middle-eastern-bazaar-street.glb" -o godot/assets/city/middle_eastern_bazaar_street.glb
           test -s godot/assets/city/middle_eastern_town_building.glb
           test -s godot/assets/city/middle_eastern_bazaar_street.glb
           curl -L --fail --retry 3 "https://mint.gg/api/moving-packs/free/arab-man-in-thobe" -o godot/assets/characters/arab_man_animated.glb
           test -s godot/assets/characters/arab_man_animated.glb
+          curl -L --fail --retry 3 "https://mint.gg/free-3d-models/download/black-car.glb" -o godot/assets/vehicles/black_car.glb
+          test -s godot/assets/vehicles/black_car.glb
           test "$(od -An -tx1 -N4 godot/assets/characters/arab_man_animated.glb | tr -d " \\n")" = "676c5446"
       - name: Export Web
         run: |
