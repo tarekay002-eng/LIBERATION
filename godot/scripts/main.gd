@@ -222,11 +222,15 @@ func _load_asset_folder(path: String, origin: Vector3, spacing: float) -> void:
 		if file.get_extension().to_lower() in ["glb", "gltf"]:
 			var packed := load(path.path_join(file)) as PackedScene
 			if packed:
-				var instance := packed.instantiate()
-				if instance is Node3D:
-					instance.position = origin + Vector3(float(local_index % 3) * spacing, 0, float(local_index / 3) * spacing)
-					add_child(instance)
-					loaded_assets += 1
-					local_index += 1
+				for copy_index in range(3):
+					var instance := packed.instantiate()
+					if instance is Node3D:
+						var side := -1.0 if copy_index % 2 == 0 else 1.0
+						instance.position = origin + Vector3(side * 6.0, 0, float(copy_index - 1) * 11.0)
+						instance.rotation.y = PI if side > 0.0 else 0.0
+						instance.scale = Vector3.ONE * 2.6
+						add_child(instance)
+						loaded_assets += 1
+				local_index += 1
 		file = dir.get_next()
 	dir.list_dir_end()
