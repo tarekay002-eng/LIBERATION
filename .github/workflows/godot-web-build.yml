@@ -45,6 +45,11 @@ jobs:
         run: |
           mkdir -p build/web
           cd godot
+          godot --headless --path . --editor --quit --verbose 2>&1 | tee ../godot-validation.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" ../godot-validation.log; then
+            echo "Godot script validation failed; refusing to publish a broken build."
+            exit 1
+          fi
           godot --headless --verbose --export-release "Web" ../build/web/index.html
       - uses: actions/upload-artifact@v4
         with:
