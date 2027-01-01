@@ -314,16 +314,52 @@ func _spawn_player() -> void:
 	_add_player_controls()
 
 func _add_humanoid_fallback(parent: Node3D) -> void:
-	# Readable low-poly human silhouette when the animated GLB cannot be imported.
-	var shirt := _make_material(Color(0.10, 0.22, 0.38))
-	var pants := _make_material(Color(0.10, 0.12, 0.16))
-	var skin := _make_material(Color(0.66, 0.48, 0.34))
-	_add_capsule_part(parent, "FallbackTorso", Vector3(0, 1.12, 0), 0.27, 0.82, shirt)
-	_add_sphere_part(parent, "FallbackHead", Vector3(0, 1.72, 0), 0.19, skin)
-	_add_capsule_part(parent, "FallbackLeftLeg", Vector3(-0.13, 0.48, 0), 0.105, 0.72, pants)
-	_add_capsule_part(parent, "FallbackRightLeg", Vector3(0.13, 0.48, 0), 0.105, 0.72, pants)
-	_add_capsule_part(parent, "FallbackLeftArm", Vector3(-0.34, 1.12, 0), 0.085, 0.66, shirt)
-	_add_capsule_part(parent, "FallbackRightArm", Vector3(0.34, 1.12, 0), 0.085, 0.66, shirt)
+	# A complete young adult male silhouette with layered clothing and facial details.
+	var skin := _make_material(Color(0.70, 0.49, 0.35))
+	var skin_light := _make_material(Color(0.82, 0.63, 0.48))
+	var shirt := _make_material(Color(0.16, 0.25, 0.34))
+	var shirt_dark := _make_material(Color(0.08, 0.13, 0.20))
+	var pants := _make_material(Color(0.10, 0.13, 0.18))
+	var shoe := _make_material(Color(0.035, 0.04, 0.05))
+	var hair := _make_material(Color(0.055, 0.045, 0.035))
+	var white := _make_material(Color(0.88, 0.85, 0.78))
+	var eye := _make_material(Color(0.035, 0.025, 0.02))
+	# Torso, neck and head.
+	_add_capsule_part(parent, "JacketTorso", Vector3(0, 1.17, 0), 0.29, 0.82, shirt)
+	_add_capsule_part(parent, "Neck", Vector3(0, 1.67, 0), 0.095, 0.22, skin)
+	_add_sphere_part(parent, "YoungManHead", Vector3(0, 1.88, -0.015), 0.205, skin)
+	_add_sphere_part(parent, "HairTop", Vector3(0, 2.015, 0.015), 0.205, hair)
+	_add_sphere_part(parent, "HairBack", Vector3(0, 1.88, 0.105), 0.17, hair)
+	_add_sphere_part(parent, "LeftEar", Vector3(-0.202, 1.87, 0), 0.052, skin)
+	_add_sphere_part(parent, "RightEar", Vector3(0.202, 1.87, 0), 0.052, skin)
+	# Face points toward the street (-Z).
+	_add_sphere_part(parent, "LeftEye", Vector3(-0.073, 1.91, -0.202), 0.022, eye)
+	_add_sphere_part(parent, "RightEye", Vector3(0.073, 1.91, -0.202), 0.022, eye)
+	_add_sphere_part(parent, "Nose", Vector3(0, 1.855, -0.225), 0.032, skin_light)
+	_add_capsule_part(parent, "Mouth", Vector3(0, 1.805, -0.207), 0.012, 0.045, shirt_dark)
+	# Jacket details and arms.
+	_add_capsule_part(parent, "JacketLeftSleeve", Vector3(-0.355, 1.18, 0), 0.105, 0.67, shirt)
+	_add_capsule_part(parent, "JacketRightSleeve", Vector3(0.355, 1.18, 0), 0.105, 0.67, shirt)
+	_add_sphere_part(parent, "LeftHand", Vector3(-0.36, 0.79, -0.015), 0.09, skin)
+	_add_sphere_part(parent, "RightHand", Vector3(0.36, 0.79, -0.015), 0.09, skin)
+	_add_box_child(parent, "JacketZip", Vector3(0, 1.18, -0.286), Vector3(0.018, 0.48, 0.012), shirt_dark)
+	# Jeans, knees and shoes give the legs a clear human shape.
+	_add_capsule_part(parent, "LeftJeansLeg", Vector3(-0.145, 0.48, 0), 0.115, 0.76, pants)
+	_add_capsule_part(parent, "RightJeansLeg", Vector3(0.145, 0.48, 0), 0.115, 0.76, pants)
+	_add_box_child(parent, "LeftSneaker", Vector3(-0.145, 0.105, -0.07), Vector3(0.22, 0.16, 0.38), shoe)
+	_add_box_child(parent, "RightSneaker", Vector3(0.145, 0.105, -0.07), Vector3(0.22, 0.16, 0.38), shoe)
+	_add_box_child(parent, "LeftSole", Vector3(-0.145, 0.035, -0.07), Vector3(0.23, 0.045, 0.39), white)
+	_add_box_child(parent, "RightSole", Vector3(0.145, 0.035, -0.07), Vector3(0.23, 0.045, 0.39), white)
+
+func _add_box_child(parent: Node3D, part_name: String, part_position: Vector3, dimensions: Vector3, material: Material) -> void:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	part.mesh = mesh
+	part.position = part_position
+	part.material_override = material
+	parent.add_child(part)
 
 func _make_material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -396,11 +432,39 @@ func _spawn_vehicle() -> void:
 
 func _add_player_controls() -> void:
 	var layer := get_node("GameHUD") as CanvasLayer
+	# Clear directional pad on the lower-left; camera remains controlled by dragging the right side.
+	var up := _make_left_button(layer, "▲", Vector2(82, -174), Vector2(146, -110))
+	up.button_down.connect(player.set_touch_direction.bind(Vector2(0, -1), true))
+	up.button_up.connect(player.set_touch_direction.bind(Vector2(0, -1), false))
+	var down := _make_left_button(layer, "▼", Vector2(82, -48), Vector2(146, 16))
+	down.button_down.connect(player.set_touch_direction.bind(Vector2(0, 1), true))
+	down.button_up.connect(player.set_touch_direction.bind(Vector2(0, 1), false))
+	var left := _make_left_button(layer, "◀", Vector2(16, -110), Vector2(80, -46))
+	left.button_down.connect(player.set_touch_direction.bind(Vector2(-1, 0), true))
+	left.button_up.connect(player.set_touch_direction.bind(Vector2(-1, 0), false))
+	var right := _make_left_button(layer, "▶", Vector2(148, -110), Vector2(212, -46))
+	right.button_down.connect(player.set_touch_direction.bind(Vector2(1, 0), true))
+	right.button_up.connect(player.set_touch_direction.bind(Vector2(1, 0), false))
 	var sprint := _make_button(layer, "ركض", Vector2(-128, -110), Vector2(-24, -48))
 	sprint.button_down.connect(player.set_sprinting.bind(true))
 	sprint.button_up.connect(player.set_sprinting.bind(false))
 	var jump := _make_button(layer, "قفز", Vector2(-250, -110), Vector2(-146, -48))
 	jump.pressed.connect(player.request_jump)
+
+func _make_left_button(layer: CanvasLayer, caption: String, top_left: Vector2, bottom_right: Vector2) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.anchor_left = 0.0
+	button.anchor_top = 1.0
+	button.anchor_right = 0.0
+	button.anchor_bottom = 1.0
+	button.offset_left = top_left.x
+	button.offset_top = top_left.y
+	button.offset_right = bottom_right.x
+	button.offset_bottom = bottom_right.y
+	button.add_theme_font_size_override("font_size", 22)
+	layer.add_child(button)
+	return button
 
 func _add_drive_controls() -> void:
 	var layer := get_node("GameHUD") as CanvasLayer
