@@ -8,6 +8,7 @@ class_name LiberationVehicle
 var throttle := 0.0
 var steering := 0.0
 var current_speed := 0.0
+var braking := false
 var drive_camera: Camera3D
 
 func _ready() -> void:
@@ -30,7 +31,9 @@ func _physics_process(delta: float) -> void:
 		accel_input = throttle
 	if absf(steering) > 0.01:
 		steer_input = steering
-	if absf(accel_input) > 0.01:
+	if braking:
+		current_speed = move_toward(current_speed, 0.0, acceleration * 2.8 * delta)
+	elif absf(accel_input) > 0.01:
 		var target_speed := max_speed if accel_input > 0 else -reverse_speed
 		current_speed = move_toward(current_speed, target_speed, acceleration * delta)
 	else:
@@ -48,6 +51,9 @@ func set_throttle(value: float) -> void:
 
 func set_steering(value: float) -> void:
 	steering = clampf(value, -1.0, 1.0)
+
+func set_braking(value: bool) -> void:
+	braking = value
 
 func set_camera_active(value: bool) -> void:
 	drive_camera.current = value
