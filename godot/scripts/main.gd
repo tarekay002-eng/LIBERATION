@@ -1,26 +1,28 @@
 extends Node3D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
-@export var city_asset_dir := "res://assets/city"
-@export var vehicle_asset_dir := "res://assets/vehicles"
-@export var character_asset_dir := "res://assets/characters"
+const ROAD_LENGTH := 150.0
+const ROAD_WIDTH := 13.0
 
 var status_label: Label
-var loaded_assets := 0
+var mission_label: Label
 var player: CharacterBody3D
 var vehicle: LiberationVehicle
 var driving := false
+var mission_complete := false
+var mission_marker: Area3D
+var city_models: Array[PackedScene] = []
 
 func _ready() -> void:
 	_setup_world()
+	_build_damascus_district()
 	_setup_hud()
-	_load_asset_folder(city_asset_dir, Vector3.ZERO, 4.0)
+	_load_city_models()
 	_spawn_player()
 	_spawn_vehicle()
-	if loaded_assets == 0:
-		status_label.text = "دمشق الحرة — لم يتم تحميل أصول البيئة."
-	else:
-		status_label.text = "دمشق الحرة | %d أصل ثلاثي الأبعاد | اسحب يساراً للحركة ويميناً للكاميرا" % loaded_assets
+	_spawn_mission()
+	status_label.text = "حي الميدان | دمشق — الفصل الأول"
+	mission_label.text = "المهمة: وصل إلى نقطة اللقاء عند نهاية السوق"
 
 func _setup_world() -> void:
 	var world := WorldEnvironment.new()
@@ -29,160 +31,203 @@ func _setup_world() -> void:
 	env.sky = Sky.new()
 	env.sky.sky_material = ProceduralSkyMaterial.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.75
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.ambient_light_energy = 0.8
 	world.environment = env
 	add_child(world)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_energy = 1.1
+	sun.rotation_degrees = Vector3(-42, -28, 0)
+	sun.light_energy = 1.15
 	sun.shadow_enabled = true
 	add_child(sun)
 
-	var ground := MeshInstance3D.new()
-	ground.name = "StreetGround"
-	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(90, 90)
-	ground.mesh = ground_mesh
-	var ground_material := StandardMaterial3D.new()
-	ground_material.albedo_color = Color(0.25, 0.24, 0.22)
-	ground_material.roughness = 1.0
-	ground.material_override = ground_material
-	ground.position.y = -0.05
-	add_child(ground)
-	var floor_body := StaticBody3D.new()
-	floor_body.name = "GroundCollision"
-	var floor_shape := CollisionShape3D.new()
-	var floor_box := BoxShape3D.new()
-	floor_box.size = Vector3(90, 0.2, 90)
-	floor_shape.shape = floor_box
-	floor_shape.position.y = -0.1
-	floor_body.add_child(floor_shape)
-	add_child(floor_body)
+	_add_box("DistrictBase", Vector3(0, -0.35, 0), Vector3(150, 0.6, 150), Color(0.48, 0.43, 0.35), true)
+
+func _build_damascus_district() -> void:
+	# Main asphalt avenue and cross streets.
+	_add_box("MainAvenue", Vector3(0, 0.015, 0), Vector3(ROAD_WIDTH, 0.08, ROAD_LENGTH), Color(0.105, 0.115, 0.12), false)
+	for z in range(-68, 75, 14):
+		_add_box("LaneDash", Vector3(0, 0.07, z), Vector3(0.16, 0.025, 5.0), Color(0.88, 0.78, 0.52), false)
+	for x in [-42.0, 42.0]:
+		_add_box("CrossStreet", Vector3(x, 0.02, 0), Vector3(10, 0.09, ROAD_LENGTH), Color(0.12, 0.125, 0.13), false)
+	for z in [-48.0, 0.0, 48.0]:
+		_add_box("CrossRoad", Vector3(0, 0.025, z), Vector3(100, 0.09, 8), Color(0.12, 0.125, 0.13), false)
+
+	# Sidewalks and dense urban blocks around the avenue.
+	for side in [-1.0, 1.0]:
+		_add_box("Sidewalk", Vector3(side * 9.0, 0.18, 0), Vector3(4.0, 0.35, 150), Color(0.62, 0.57, 0.48), true)
+		for z in range(-64, 70, 22):
+			_add_lamp(side * 10.5, z)
+		for block_z in [-56.0, -28.0, 0.0, 28.0, 56.0]:
+			_add_block_facade(side, block_z)
+
+	# Small plaza at the market end.
+	_add_box("MarketSquare", Vector3(0, 0.02, -68), Vector3(42, 0.12, 18), Color(0.57, 0.49, 0.38), false)
+	for x in [-16.0, 16.0]:
+		_add_box("SquarePlanter", Vector3(x, 0.55, -68), Vector3(2.4, 1.1, 2.4), Color(0.32, 0.25, 0.18), true)
+		_add_tree(x, -68)
+
+func _add_block_facade(side: float, z: float) -> void:
+	var depth := 7.0
+	var x := side * 19.0
+	var base_color := Color(0.67, 0.57, 0.43) if int(absf(z)) % 2 == 0 else Color(0.58, 0.49, 0.39)
+	_add_box("DamascusStoneBuilding", Vector3(x, 5.0, z), Vector3(12, 10, depth), base_color, true)
+	_add_box("RoofParapet", Vector3(x, 10.2, z), Vector3(12.3, 0.5, depth + 0.3), Color(0.46, 0.39, 0.31), true)
+	for floor in range(2):
+		for window_index in range(3):
+			var wx := x + (window_index - 1) * 3.5
+			var wz := z - side * (depth / 2.0 + 0.055)
+			_add_box("DarkWindow", Vector3(wx, 3.0 + floor * 3.8, wz), Vector3(1.35, 1.8, 0.12), Color(0.12, 0.19, 0.22), false)
+			_add_box("WindowLintel", Vector3(wx, 4.0 + floor * 3.8, wz - side * 0.08), Vector3(1.7, 0.18, 0.22), Color(0.78, 0.69, 0.55), false)
+	_add_box("Shopfront", Vector3(x, 1.4, z - side * 3.58), Vector3(5.2, 2.5, 0.18), Color(0.24, 0.18, 0.13), false)
+	_add_box("ShopAwning", Vector3(x, 2.9, z - side * 4.0), Vector3(6.0, 0.22, 1.1), Color(0.48, 0.18, 0.12), false)
+	if int(absf(z)) % 3 == 0:
+		_add_tree(side * 12.0, z)
+
+func _add_lamp(x: float, z: float) -> void:
+	_add_box("StreetLampPole", Vector3(x, 2.0, z), Vector3(0.12, 4.0, 0.12), Color(0.12, 0.13, 0.13), true)
+	_add_box("StreetLampHead", Vector3(x, 4.05, z), Vector3(0.75, 0.18, 0.3), Color(0.95, 0.78, 0.48), false)
+
+func _add_tree(x: float, z: float) -> void:
+	_add_box("TreeTrunk", Vector3(x, 1.0, z), Vector3(0.35, 2.0, 0.35), Color(0.28, 0.17, 0.1), true)
+	var crown := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.35
+	mesh.height = 2.5
+	crown.mesh = mesh
+	crown.position = Vector3(x, 2.8, z)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.17, 0.32, 0.19)
+	crown.material_override = mat
+	add_child(crown)
+
+func _add_box(label: String, pos: Vector3, dimensions: Vector3, tint: Color, collision: bool) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = label
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = dimensions
+	mesh_instance.mesh = box_mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 0.92
+	mesh_instance.material_override = material
+	mesh_instance.position = pos
+	add_child(mesh_instance)
+	if collision:
+		var body := StaticBody3D.new()
+		body.position = pos
+		var shape := CollisionShape3D.new()
+		var box_shape := BoxShape3D.new()
+		box_shape.size = dimensions
+		shape.shape = box_shape
+		body.add_child(shape)
+		add_child(body)
 
 func _setup_hud() -> void:
 	var layer := CanvasLayer.new()
+	layer.name = "GameHUD"
 	add_child(layer)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	panel.offset_bottom = 68
-	layer.add_child(panel)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_bottom", 10)
-	panel.add_child(margin)
+	var top := PanelContainer.new()
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_bottom = 92
+	layer.add_child(top)
+	var column := VBoxContainer.new()
+	top.add_child(column)
 	status_label = Label.new()
-	status_label.text = "جاري تحميل دمشق الحرة..."
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.add_theme_font_size_override("font_size", 18)
-	margin.add_child(status_label)
+	status_label.add_theme_font_size_override("font_size", 20)
+	column.add_child(status_label)
+	mission_label = Label.new()
+	mission_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mission_label.add_theme_font_size_override("font_size", 16)
+	column.add_child(mission_label)
+
+func _load_city_models() -> void:
+	var dir := DirAccess.open("res://assets/city")
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var file := dir.get_next()
+	while file != "":
+		if file.get_extension().to_lower() in ["glb", "gltf"]:
+			var model := load("res://assets/city".path_join(file)) as PackedScene
+			if model:
+				city_models.append(model)
+		file = dir.get_next()
+	dir.list_dir_end()
+	if city_models.size() > 0:
+		for i in range(4):
+			var instance := city_models[i % city_models.size()].instantiate()
+			if instance is Node3D:
+				instance.position = Vector3(-18 if i % 2 == 0 else 18, 0, -54 + i * 25)
+				instance.scale = Vector3.ONE * 1.5
+				add_child(instance)
 
 func _spawn_player() -> void:
 	player = PLAYER_SCENE.instantiate() as CharacterBody3D
 	player.name = "Player"
-	player.position = Vector3(0, 0.1, 5)
+	player.position = Vector3(0, 0.2, 8)
 	add_child(player)
 	var model_path := "res://assets/characters/arab_man_animated.glb"
 	if ResourceLoader.exists(model_path):
 		var packed := load(model_path) as PackedScene
 		if packed:
 			var model := packed.instantiate()
-			model.position.y = 0.0
 			player.add_child(model)
-			var player_script := player as LiberationPlayer
 			var anim := _find_animation_player(model)
-			if anim and player_script:
-				player_script.animation_player = anim
+			if anim:
+				var controller := player as LiberationPlayer
 				for animation_name in anim.get_animation_list():
-					var lower_name := animation_name.to_lower()
-					if "idle" in lower_name:
-						player_script.idle_animation = animation_name
-					elif "walk" in lower_name:
-						player_script.walk_animation = animation_name
-					elif "run" in lower_name:
-						player_script.run_animation = animation_name
-				if player_script.idle_animation != "":
-					anim.play(player_script.idle_animation)
-				elif player_script.walk_animation != "":
-					anim.play(player_script.walk_animation)
-	_add_sprint_button()
+					var lower := animation_name.to_lower()
+					if "idle" in lower:
+						controller.idle_animation = animation_name
+					elif "walk" in lower:
+						controller.walk_animation = animation_name
+					elif "run" in lower:
+						controller.run_animation = animation_name
+				controller.animation_player = anim
+				if controller.idle_animation != "":
+					anim.play(controller.idle_animation)
+	_add_player_controls()
 
 func _spawn_vehicle() -> void:
 	vehicle = preload("res://scenes/vehicle.tscn").instantiate() as LiberationVehicle
-	vehicle.position = Vector3(0, 0.1, -9)
+	vehicle.position = Vector3(0, 0.15, -12)
 	add_child(vehicle)
 	var car_path := "res://assets/vehicles/black_car.glb"
 	if ResourceLoader.exists(car_path):
 		var packed := load(car_path) as PackedScene
 		if packed:
-			var car_model := packed.instantiate()
-			vehicle.add_child(car_model)
+			vehicle.add_child(packed.instantiate())
 	_add_drive_controls()
 
-func _find_animation_player(root: Node) -> AnimationPlayer:
-	if root is AnimationPlayer:
-		return root
-	for child in root.get_children():
-		var found := _find_animation_player(child)
-		if found:
-			return found
-	return null
-
-func _add_sprint_button() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "TouchControls"
-	add_child(layer)
-	var sprint := Button.new()
-	sprint.text = "ركض"
-	sprint.custom_minimum_size = Vector2(104, 64)
-	sprint.anchor_left = 1.0
-	sprint.anchor_top = 1.0
-	sprint.anchor_right = 1.0
-	sprint.anchor_bottom = 1.0
-	sprint.offset_left = -128
-	sprint.offset_top = -112
-	sprint.offset_right = -24
-	sprint.offset_bottom = -48
-	sprint.add_theme_font_size_override("font_size", 22)
+func _add_player_controls() -> void:
+	var layer := get_node("GameHUD") as CanvasLayer
+	var sprint := _make_button(layer, "ركض", Vector2(-128, -110), Vector2(-24, -48))
 	sprint.button_down.connect(player.set_sprinting.bind(true))
 	sprint.button_up.connect(player.set_sprinting.bind(false))
-	layer.add_child(sprint)
-	var drive := Button.new()
-	drive.text = "قيادة السيارة"
-	drive.custom_minimum_size = Vector2(150, 64)
-	drive.anchor_left = 1.0
-	drive.anchor_top = 1.0
-	drive.anchor_right = 1.0
-	drive.anchor_bottom = 1.0
-	drive.offset_left = -178
-	drive.offset_top = -196
-	drive.offset_right = -24
-	drive.offset_bottom = -132
-	drive.add_theme_font_size_override("font_size", 18)
-	drive.pressed.connect(_toggle_driving)
-	layer.add_child(drive)
+	var jump := _make_button(layer, "قفز", Vector2(-250, -110), Vector2(-146, -48))
+	jump.pressed.connect(player.request_jump)
 
 func _add_drive_controls() -> void:
-	var layer := get_node_or_null("TouchControls") as CanvasLayer
-	if layer == null:
-		return
-	var accel := _make_hold_button(layer, "بنزين", Vector2(-178, -280), Vector2(-24, -216))
+	var layer := get_node("GameHUD") as CanvasLayer
+	var drive := _make_button(layer, "قيادة", Vector2(-178, -190), Vector2(-24, -128))
+	drive.pressed.connect(_toggle_driving)
+	var accel := _make_button(layer, "بنزين", Vector2(-178, -270), Vector2(-24, -208))
 	accel.button_down.connect(vehicle.set_throttle.bind(1.0))
 	accel.button_up.connect(vehicle.set_throttle.bind(0.0))
-	var brake := _make_hold_button(layer, "فرامل", Vector2(-178, -360), Vector2(-24, -296))
+	var brake := _make_button(layer, "فرامل", Vector2(-178, -350), Vector2(-24, -288))
 	brake.button_down.connect(vehicle.set_throttle.bind(-1.0))
 	brake.button_up.connect(vehicle.set_throttle.bind(0.0))
-	var left := _make_hold_button(layer, "يسار", Vector2(-352, -280), Vector2(-198, -216))
+	var left := _make_button(layer, "يسار", Vector2(-352, -270), Vector2(-198, -208))
 	left.button_down.connect(vehicle.set_steering.bind(-1.0))
 	left.button_up.connect(vehicle.set_steering.bind(0.0))
-	var right := _make_hold_button(layer, "يمين", Vector2(-352, -360), Vector2(-198, -296))
+	var right := _make_button(layer, "يمين", Vector2(-352, -350), Vector2(-198, -288))
 	right.button_down.connect(vehicle.set_steering.bind(1.0))
 	right.button_up.connect(vehicle.set_steering.bind(0.0))
 
-func _make_hold_button(layer: CanvasLayer, caption: String, top_left: Vector2, bottom_right: Vector2) -> Button:
+func _make_button(layer: CanvasLayer, caption: String, top_left: Vector2, bottom_right: Vector2) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.anchor_left = 1.0
@@ -193,7 +238,7 @@ func _make_hold_button(layer: CanvasLayer, caption: String, top_left: Vector2, b
 	button.offset_top = top_left.y
 	button.offset_right = bottom_right.x
 	button.offset_bottom = bottom_right.y
-	button.add_theme_font_size_override("font_size", 18)
+	button.add_theme_font_size_override("font_size", 17)
 	layer.add_child(button)
 	return button
 
@@ -211,26 +256,42 @@ func _toggle_driving() -> void:
 		player.global_position = vehicle.global_position + Vector3(2, 0, 0)
 		player.camera.current = true
 
-func _load_asset_folder(path: String, origin: Vector3, spacing: float) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
+func _spawn_mission() -> void:
+	mission_marker = Area3D.new()
+	mission_marker.name = "MeetupMissionTrigger"
+	mission_marker.position = Vector3(0, 0.8, -67)
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 3.0
+	shape.shape = sphere
+	mission_marker.add_child(shape)
+	var beacon := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.55
+	cylinder.bottom_radius = 0.55
+	cylinder.height = 2.2
+	beacon.mesh = cylinder
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.95, 0.62, 0.12, 0.75)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beacon.material_override = mat
+	mission_marker.add_child(beacon)
+	add_child(mission_marker)
+	mission_marker.body_entered.connect(_on_mission_reached)
+
+func _on_mission_reached(body: Node3D) -> void:
+	if body != player or mission_complete:
 		return
-	dir.list_dir_begin()
-	var file := dir.get_next()
-	var local_index := 0
-	while file != "":
-		if file.get_extension().to_lower() in ["glb", "gltf"]:
-			var packed := load(path.path_join(file)) as PackedScene
-			if packed:
-				for copy_index in range(3):
-					var instance := packed.instantiate()
-					if instance is Node3D:
-						var side := -1.0 if copy_index % 2 == 0 else 1.0
-						instance.position = origin + Vector3(side * 6.0, 0, float(copy_index - 1) * 11.0)
-						instance.rotation.y = PI if side > 0.0 else 0.0
-						instance.scale = Vector3.ONE * 2.6
-						add_child(instance)
-						loaded_assets += 1
-				local_index += 1
-		file = dir.get_next()
-	dir.list_dir_end()
+	mission_complete = true
+	mission_label.text = "اكتملت المهمة الأولى: وصلت إلى نقطة اللقاء — تابع الاستكشاف"
+	mission_marker.queue_free()
+
+func _find_animation_player(root: Node) -> AnimationPlayer:
+	if root is AnimationPlayer:
+		return root
+	for child in root.get_children():
+		var found := _find_animation_player(child)
+		if found:
+			return found
+	return null
