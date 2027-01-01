@@ -50,6 +50,11 @@ jobs:
             echo "Godot script validation failed; refusing to publish a broken build."
             exit 1
           fi
+          godot --headless --path . --quit-after 120 2>&1 | tee ../godot-runtime.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR:" ../godot-runtime.log; then
+            echo "Godot runtime smoke test failed; refusing to publish a broken build."
+            exit 1
+          fi
           godot --headless --verbose --export-release "Web" ../build/web/index.html
       - uses: actions/upload-artifact@v4
         with:
