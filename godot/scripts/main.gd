@@ -19,7 +19,7 @@ func _ready() -> void:
 	if loaded_assets == 0:
 		status_label.text = "دمشق الحرة — لم يتم تحميل أصول البيئة."
 	else:
-		status_label.text = "دمشق الحرة | %d أصل ثلاثي الأبعاد | تحرّك باللمس" % loaded_assets
+		status_label.text = "دمشق الحرة | %d أصل ثلاثي الأبعاد | اسحب يساراً للحركة ويميناً للكاميرا" % loaded_assets
 
 func _setup_world() -> void:
 	var world := WorldEnvironment.new()
@@ -82,6 +82,27 @@ func _spawn_player() -> void:
 			var model := packed.instantiate()
 			model.position.y = 0.0
 			player.add_child(model)
+	_add_sprint_button()
+
+func _add_sprint_button() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "TouchControls"
+	add_child(layer)
+	var sprint := Button.new()
+	sprint.text = "ركض"
+	sprint.custom_minimum_size = Vector2(104, 64)
+	sprint.anchor_left = 1.0
+	sprint.anchor_top = 1.0
+	sprint.anchor_right = 1.0
+	sprint.anchor_bottom = 1.0
+	sprint.offset_left = -128
+	sprint.offset_top = -112
+	sprint.offset_right = -24
+	sprint.offset_bottom = -48
+	sprint.add_theme_font_size_override("font_size", 22)
+	sprint.button_down.connect(player.set_sprinting.bind(true))
+	sprint.button_up.connect(player.set_sprinting.bind(false))
+	layer.add_child(sprint)
 
 func _load_asset_folder(path: String, origin: Vector3, spacing: float) -> void:
 	var dir := DirAccess.open(path)
